@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>F4LD3X | Valorant Coach Analyzer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen p-6 font-sans">
+    <div class="max-w-7xl mx-auto space-y-6">
+        
+        <!-- Başlık, Arama Formu ve Maç Arşivi -->
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-6 shadow-lg">
+            <h1 class="text-2xl font-bold text-rose-500 mb-1">F4LD3X Tactical Match Analyzer</h1>
+            <p class="text-slate-400 text-sm mb-4">Tracker.gg maç verilerinden Attack/Defense, Sayı Üstünlüğü Kayıpları, Clutch ve Trade Analizi</p>
+
+            <form method="post" action="/analyze" class="space-y-3">
+                <div class="flex flex-col md:flex-row gap-3">
+                    <textarea name="match_url" rows="2" placeholder="Tracker.gg maç linkini yapıştır (BO3 için alt alta birden fazla link yapıştırabilirsin)..." 
+                              class="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-4 py-2 text-sm text-white focus:outline-none focus:border-rose-500"></textarea>
+                    <div class="flex flex-col gap-2 md:w-64">
+                        <input type="text" name="target_player" value="{{ target_player or 'F4LD3X' }}" placeholder="Takım Oyuncusu Nicki"
+                               class="bg-slate-800 border border-slate-700 rounded-lg px-4 py-2 text-sm text-white focus:outline-none focus:border-rose-500">
+                        <button type="submit" class="bg-rose-600 hover:bg-rose-700 text-white font-semibold px-6 py-2 rounded-lg text-sm transition cursor-pointer">
+                            Maçı Analiz Et
+                        </button>
+                    </div>
+                </div>
+            </form>
+
+            {% if saved_matches %}
+            <div class="mt-4 pt-4 border-t border-slate-800">
+                <div class="text-xs uppercase tracking-wider text-slate-400 font-semibold mb-2">Kayıtlı Maç Arşivi (Tek Tıkla Aç)</div>
+                <div class="flex flex-wrap gap-2">
+                    {% for m in saved_matches %}
+                    <form method="post" action="/analyze" class="inline">
+                        <input type="hidden" name="cached_uuid" value="{{ m.uuid }}">
+                        <input type="hidden" name="target_player" value="{{ target_player or 'F4LD3X' }}">
+                        <button type="submit" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs px-3 py-1.5 rounded-lg transition flex items-center gap-2 cursor-pointer">
+                            <span class="font-bold text-rose-400">{{ m.map_name }}</span>
+                            <span class="text-slate-400">{{ m.date }}</span>
+                        </button>
+                    </form>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+
+            {% if error %}
+            <div class="mt-4 p-3 bg-red-950/70 border border-red-700 text-red-300 rounded-lg text-sm">
+                <strong>Hata:</strong> {{ error }}
+            </div>
+            {% endif %}
+        </div>
+
+        {% if analysis %}
+        <!-- Attack vs Defense Yarı Özeti -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="bg-slate-900 border border-rose-900/50 rounded-xl p-5 flex items-center justify-between">
+                <div>
+                    <div class="text-xs uppercase tracking-wider text-rose-400 font-bold">SALDIRI (ATTACK)</div>
+                    <div class="text-2xl font-bold mt-1">
+                        {{ analysis.side_summary['Attack'].wins }}W - {{ analysis.side_summary['Attack'].rounds - analysis.side_summary['Attack'].wins }}L
+                        <span class="text-sm font-normal text-slate-400">({{ analysis.side_summary['Attack'].rounds }} Round)</span>
+                    </div>
+                </div>
+                <div class="text-right text-xs space-y-1 text-slate-300">
+                    <div>Üstünlük Kaybı: <strong class="text-red-400">{{ analysis.side_summary['Attack'].adv_losses }}</strong></div>
+                    <div>Dezavantaj Kazanımı: <strong class="text-emerald-400">{{ analysis.side_summary['Attack'].disadv_wins }}</strong></div>
+                    <div>Takassız Açılış: <strong class="text-amber-400">{{ analysis.side_summary['Attack'].untraded_open }}</strong></div>
+                </div>
+            </div>
+
+            <div class="bg-slate-900 border border-sky-900/50 rounded-xl p-5 flex items-center justify-between">
+                <div>
+                    <div class="text-xs uppercase tracking-wider text-sky-400 font-bold">SAVUNMA (DEFENSE)</div>
+                    <div class="text-2xl font-bold mt-1">
+                        {{ analysis.side_summary['Defense'].wins }}W - {{ analysis.side_summary['Defense'].rounds - analysis.side_summary['Defense'].wins }}L
+                        <span class="text-sm font-normal text-slate-400">({{ analysis.side_summary['Defense'].rounds }} Round)</span>
+                    </div>
+                </div>
+                <div class="text-right text-xs space-y-1 text-slate-300">
+                    <div>Üstünlük Kaybı: <strong class="text-red-400">{{ analysis.side_summary['Defense'].adv_losses }}</strong></div>
+                    <div>Dezavantaj Kazanımı: <strong class="text-emerald-400">{{ analysis.side_summary['Defense'].disadv_wins }}</strong></div>
+                    <div>Takassız Açılış: <strong class="text-amber-400">{{ analysis.side_summary['Defense'].untraded_open }}</strong></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Üst Özet Kartları -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="bg-slate-900 border border-red-900/60 rounded-xl p-5">
+                <div class="text-xs uppercase tracking-wider text-red-400 font-semibold">Sayı Üstünlüğü Kayıpları (Throw)</div>
+                <div class="text-3xl font-bold mt-1">{{ analysis.summary.man_adv_losses | length }} Round</div>
+                <div class="mt-2 space-y-1 text-xs text-slate-300">
+                    {% for item in analysis.summary.man_adv_losses %}
+                    <div>• <strong>R{{ item.round }}</strong> ({{ item.peak_advantage }} iken kaybedildi)</div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="bg-slate-900 border border-emerald-900/60 rounded-xl p-5">
+                <div class="text-xs uppercase tracking-wider text-emerald-400 font-semibold">Sayı Dezavantajı Kazanımları (Clutch)</div>
+                <div class="text-3xl font-bold mt-1">{{ analysis.summary.man_disadv_wins | length }} Round</div>
+                <div class="mt-2 space-y-1 text-xs text-slate-300">
+                    {% for item in analysis.summary.man_disadv_wins %}
+                    <div>• <strong>R{{ item.round }}</strong> ({{ item.deficit }} durumundan kazanıldı)</div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="bg-slate-900 border border-amber-900/60 rounded-xl p-5">
+                <div class="text-xs uppercase tracking-wider text-amber-400 font-semibold">Takassız Açılış Ölümleri</div>
+                <div class="text-3xl font-bold mt-1">{{ analysis.summary.untraded_openings | length }} Kez</div>
+                <div class="mt-2 space-y-1 text-xs text-slate-300">
+                    {% for item in analysis.summary.untraded_openings %}
+                    <div>• <strong>R{{ item.round }}</strong> - {{ item.player }} ({{ item.time }}s)</div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Oyuncu Bazlı Trade, Clutch & Taraf Tablosu -->
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-6 overflow-x-auto">
+            <h2 class="text-lg font-bold mb-4">Oyuncu Bazlı Trade, Clutch ve Taraf Özeti ({{ analysis.map_name }})</h2>
+            <table class="w-full text-left text-sm whitespace-nowrap">
+                <thead class="text-xs uppercase bg-slate-800/80 text-slate-300">
+                    <tr>
+                        <th class="p-3">Oyuncu (Ajan)</th>
+                        <th class="p-3">K / D / A</th>
+                        <th class="p-3">FK / FD</th>
+                        <th class="p-3 text-emerald-400">Traded</th>
+                        <th class="p-3 text-red-400">Untraded</th>
+                        <th class="p-3">Takassız Açılış</th>
+                        <th class="p-3">Üstünlük Hatası</th>
+                        <th class="p-3 text-sky-400">Clutch (W/L - %W)</th>
+                        <th class="p-3">R. Başı (T/U)</th>
+                        <th class="p-3">R. Ortası (T/U)</th>
+                        <th class="p-3">R. Sonu (T/U)</th>
+                        <th class="p-3 text-rose-400">ATK (T/U | Üst.H)</th>
+                        <th class="p-3 text-sky-400">DEF (T/U | Üst.H)</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800">
+                    {% for player, st in analysis.player_stats.items() %}
+                    <tr class="hover:bg-slate-800/40">
+                        <td class="p-3">
+                            <div class="font-semibold text-white">{{ player }}</div>
+                            <div class="text-xs text-slate-400">{{ st.agent }}</div>
+                        </td>
+                        <td class="p-3 font-mono text-xs">{{ st.kills }} / {{ st.deaths }} / {{ st.assists }}</td>
+                        <td class="p-3 font-mono text-xs">
+                            <span class="text-emerald-400">{{ st.fk }}</span> / <span class="text-red-400">{{ st.fd }}</span>
+                        </td>
+                        <td class="p-3 text-emerald-400 font-medium">{{ st.traded_deaths }}</td>
+                        <td class="p-3 text-red-400 font-medium">{{ st.untraded_deaths }}</td>
+                        <td class="p-3">{{ st.untraded_opening_deaths }}</td>
+                        <td class="p-3">{{ st.advantage_throw_deaths }}</td>
+                        <td class="p-3 font-mono text-xs">
+                            {% if st.clutch_total > 0 %}
+                                <span class="text-emerald-400 font-bold">{{ st.clutch_wins }}W</span> / 
+                                <span class="text-red-400">{{ st.clutch_losses }}L</span>
+                                <span class="ml-1 px-1.5 py-0.5 rounded bg-sky-950 text-sky-300 border border-sky-800">
+                                    %{{ st.clutch_win_pct }}
+                                </span>
+                            {% else %}
+                                <span class="text-slate-500">0 / 0 (-%)</span>
+                            {% endif %}
+                        </td>
+                        <td class="p-3 text-xs">{{ st.by_phase['Round Başı (0-25s)'][0] }} / <span class="text-red-400">{{ st.by_phase['Round Başı (0-25s)'][1] }}</span></td>
+                        <td class="p-3 text-xs">{{ st.by_phase['Round Ortası (25-65s)'][0] }} / <span class="text-red-400">{{ st.by_phase['Round Ortası (25-65s)'][1] }}</span></td>
+                        <td class="p-3 text-xs">{{ st.by_phase['Round Sonu'][0] }} / <span class="text-red-400">{{ st.by_phase['Round Sonu'][1] }}</span></td>
+                        <td class="p-3 text-xs font-mono">
+                            <span class="text-emerald-400">{{ st.by_side['Attack'].traded }}</span>/<span class="text-red-400">{{ st.by_side['Attack'].untraded }}</span>
+                            <span class="text-slate-500 ml-1">({{ st.by_side['Attack'].adv_err }})</span>
+                        </td>
+                        <td class="p-3 text-xs font-mono">
+                            <span class="text-emerald-400">{{ st.by_side['Defense'].traded }}</span>/<span class="text-red-400">{{ st.by_side['Defense'].untraded }}</span>
+                            <span class="text-slate-500 ml-1">({{ st.by_side['Defense'].adv_err }})</span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Round Bazlı Detaylı Zaman Çizelgesi -->
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-6 space-y-4">
+            <h2 class="text-lg font-bold">Round Bazlı Ölüm ve Trade Zaman Çizelgesi</h2>
+            {% for r in analysis.rounds %}
+            <div class="border border-slate-800 rounded-lg p-4 bg-slate-950/60">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <div class="flex items-center gap-3">
+                        <span class="font-bold text-base">Round {{ r.round }}</span>
+                        {% if r.side %}
+                        <span class="text-xs px-2 py-0.5 rounded {{ 'bg-rose-950 text-rose-300 border border-rose-800' if r.side == 'Attack' else 'bg-sky-950 text-sky-300 border border-sky-800' }}">{{ r.side }}</span>
+                        {% endif %}
+                        {% if r.won %}
+                        <span class="px-2.5 py-0.5 text-xs font-semibold rounded bg-emerald-950 text-emerald-400 border border-emerald-800">KAZANILDI</span>
+                        {% else %}
+                        <span class="px-2.5 py-0.5 text-xs font-semibold rounded bg-red-950 text-red-400 border border-red-800">KAYBEDİLDİ</span>
+                        {% endif %}
+                        {% for tag in r.tags %}
+                        <span class="px-2.5 py-0.5 text-xs font-semibold rounded bg-amber-950 text-amber-300 border border-amber-700">{{ tag }}</span>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                {% if r.mistakes %}
+                <div class="mb-3 space-y-1">
+                    {% for m in r.mistakes %}
+                    <div class="text-xs text-rose-400 bg-rose-950/30 border border-rose-900/50 px-3 py-1.5 rounded">
+                        ⚠️ <strong>{{ m.player }}:</strong> {{ m.detail }}
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
+                    {% for d in r.deaths %}
+                    <div class="p-2.5 rounded border {{ 'border-emerald-900/50 bg-emerald-950/20' if d.traded else ('border-slate-800 bg-slate-900' if d.is_last_alive else 'border-red-900/50 bg-red-950/20') }}">
+                        <div class="flex justify-between font-semibold">
+                            <span>{{ d.player }} ({{ d.state }})</span>
+                            <span>{{ d.time_sec }}s</span>
+                        </div>
+                        <div class="text-slate-400 mt-0.5">{{ d.phase }} {% if d.weapon %}• {{ d.weapon }}{% endif %}</div>
+                        <div class="mt-1">
+                            {% if d.is_last_alive %}
+                            <span class="text-sky-400">Son Kalan (1vX)</span>
+                            {% elif d.traded %}
+                            <span class="text-emerald-400 font-medium">✓ Traded ({{ d.trader }})</span>
+                            {% else %}
+                            <span class="text-red-400 font-medium">✗ Untraded</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+    </div>
+</body>
+</html>

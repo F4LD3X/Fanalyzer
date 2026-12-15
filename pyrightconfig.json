@@ -1,0 +1,9 @@
+{
+  "include": [
+    "app"
+  ],
+  "extraPaths": [
+    "."
+  ],
+  "reportMissingImports": true
+}
