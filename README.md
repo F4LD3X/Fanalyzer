@@ -1,4 +1,4 @@
-This repository is only for Valorant analyzer or want to look Analyses in Valorant.
+This repository is only for Valorant analyzer or want to look Analysis in Valorant.
 When you download this repo then you have an web-browser app. You have to work "uvicorn app.main:app --reload" this command for use app
 When you work app, you saw a menu for analysis and add a link button
 You should write 1 of your team member for choose the right team 
